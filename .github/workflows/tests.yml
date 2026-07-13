@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest tests/
+      - name: Run the COOLFluiD example
+        run: |
+          python main.py
+          test -f examples/COOLFluiD/output1.cgns
+      - name: Run the PyFR example
+        run: |
+          sed -i 's/COOLFluiD/PyFR/' config.json
+          python main.py
+          test -f examples/PyFR/output1.cgns

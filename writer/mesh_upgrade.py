@@ -1,3 +1,5 @@
+import itertools
+import math
 import numpy as np
 from scipy.spatial import cKDTree
 from .utils import compute_geoShape_function
@@ -17,15 +19,19 @@ def upgrade_geoOrder(nodes, connectivity, old_geoOrder, new_geoOrder, ElemType):
     Returns:
         tuple: A tuple containing upgraded nodes and connectivity arrays.
     """
-    # Initialize upgraded nodes with existing node positions
-    upgraded_nodes = np.copy(nodes)
+    tolerance = 1e-8
 
     # Initialize the connectivity table with the old data (assuming right CGNS ordering)
     nbrNodesQ1 = len(get_outputPnts_mapped_coords(get_CG_elemtype(ElemType, 1)))
     upgraded_connectivity = [list(row[:nbrNodesQ1]) for row in connectivity]
 
-    # Build a KD-Tree for quick node lookup
-    node_tree = build_node_tree(upgraded_nodes)
+    # Build a KD-Tree over the original nodes for quick lookup. Nodes created during
+    # the upgrade are deduplicated through a spatial hash instead, so the tree never
+    # needs rebuilding.
+    node_tree = build_node_tree(nodes)
+    new_node_positions = []
+    new_node_hash = {}
+
     CG_elemtype = get_CG_elemtype(ElemType, new_geoOrder)
     outputPntsMappedCoords = get_outputPnts_mapped_coords(CG_elemtype)
     geoShapeFuncs = [compute_geoShape_function(coord, ElemType, old_geoOrder) for coord in outputPntsMappedCoords]
@@ -35,15 +41,51 @@ def upgrade_geoOrder(nodes, connectivity, old_geoOrder, new_geoOrder, ElemType):
         new_nodes_position = compute_new_nodes_position(outputPntsMappedCoords, element_nodes, geoShapeFuncs, nbrNodesQ1)
 
         for newPos in new_nodes_position:
-            node_exists, node_index = check_node_existence(node_tree, newPos)
+            node_exists, node_index = check_node_existence(node_tree, newPos, tolerance)
             if not node_exists:
-                upgraded_nodes = np.vstack([upgraded_nodes, [newPos]])
-                node_tree = build_node_tree(upgraded_nodes)  # Rebuild the tree with new node
-                node_index = upgraded_nodes.shape[0] - 1
+                iNew = find_nearby_new_node(new_node_hash, new_node_positions, newPos, tolerance)
+                if iNew is None:
+                    iNew = len(new_node_positions)
+                    new_node_positions.append(newPos)
+                    new_node_hash.setdefault(hash_cell(newPos, tolerance), []).append(iNew)
+                node_index = len(nodes) + iNew
 
             upgraded_connectivity[iElem].append(node_index + 1)  # Append 1-based index
 
+    if new_node_positions:
+        upgraded_nodes = np.vstack([nodes, np.array(new_node_positions)])
+    else:
+        upgraded_nodes = np.copy(nodes)
+
     return upgraded_nodes, np.array(upgraded_connectivity)
+
+def hash_cell(pos, tolerance):
+    """ Grid cell key of a position, on a grid with tolerance-sized cells. """
+    return tuple(math.floor(c / tolerance) for c in pos)
+
+def find_nearby_new_node(new_node_hash, new_node_positions, pos, tolerance):
+    """
+    Find a node created earlier in the upgrade that lies within tolerance of pos.
+
+    Checks the grid cell of pos and all neighbouring cells; any node closer than
+    tolerance is at most one cell away, so the lookup is exact.
+
+    Parameters:
+        new_node_hash (dict): Grid cell key mapped to indices into new_node_positions.
+        new_node_positions (list): Positions of the nodes created so far.
+        pos (np.array): The position to look up.
+        tolerance (float): Distance tolerance for considering two nodes as the same.
+
+    Returns:
+        int or None: Index into new_node_positions, or None if no node is within tolerance.
+    """
+    base = hash_cell(pos, tolerance)
+    for offsets in itertools.product((-1, 0, 1), repeat=len(base)):
+        cell = tuple(b + o for b, o in zip(base, offsets))
+        for iNode in new_node_hash.get(cell, ()):
+            if np.linalg.norm(new_node_positions[iNode] - pos) < tolerance:
+                return iNode
+    return None
 
 def build_node_tree(nodes):
     """ Build a KD-Tree for quick node lookup. """

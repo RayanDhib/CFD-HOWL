@@ -224,11 +224,14 @@ def read_msh_and_pyfr(mesh_filename, soln_filename):
 
         data_shape = dataset.shape
         nbEqs = data_shape[1]
+
+        # Determine solution order based on the number of solution points per element
         num_solution_points = data_shape[0]
         solOrder = get_solOrder_pyfr(element_type, num_solution_points)
 
+        # Get the reorder indices to match local sol pnts numbering convention
         reorder_indices = get_reorder_indices(element_type, solOrder)
-        solution_data = np.array(dataset).transpose(2, 0, 1)[:, reorder_indices, :]
+        solution_data = np.array(dataset).transpose(2, 0, 1)[:, reorder_indices, :]  # Transpose to (elements, states, variables)
 
     solution_metadata = {
         'solOrder': solOrder,

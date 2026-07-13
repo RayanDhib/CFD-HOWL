@@ -11,9 +11,11 @@ The library addresses the limitations of traditional data storage techniques, wh
 - **Enhanced Post-Processing Time**: Optimizes the time required for post-processing by maintaining data in high-order formats suitable for direct use in advanced visualization software.
 
 ## Dependencies
+CFD-HOWL requires Python 3.10 or newer. All dependencies are pip-installable (`pip install -r requirements.txt`):
 - **[pyCGNS](https://github.com/pyCGNS/pyCGNS)**: Utilized for handling CGNS file operations within Python.
 - **[NumPy](https://numpy.org/)**: Fundamental package for scientific computing with Python.
-- **[SciPy](https://scipy.org/)**: Utilized for handling CGNS file operations within Python.
+- **[SciPy](https://scipy.org/)**: Utilized for spatial searches during mesh upgrading.
+- **[h5py](https://www.h5py.org/)**: Utilized for reading HDF5-based solver output such as PyFR `.pyfrs` files.
 
 ## Installation and Usage
 
@@ -25,7 +27,7 @@ Docker provides an isolated environment to run CFD-HOWL without worrying about d
 ### 2. [Manual Installation](https://github.com/RayanDhib/CFD-HOWL/wiki/Manual-Installation-Guide)
 Manual installation instructions are also available for users who prefer not to use Docker.
 
-Please refer to our [Wiki] (https://github.com/RayanDhib/CFD-HOWL/wiki) for detailed installation instructions, usage examples, and troubleshooting tips.
+Please refer to our [Wiki](https://github.com/RayanDhib/CFD-HOWL/wiki) for detailed installation instructions, usage examples, and troubleshooting tips.
 
 ## Contributing
 We welcome contributions to CFD-HOWL. Please feel free to fork the repository, make improvements, and submit pull requests. For significant changes, please open an issue to discuss what you want to change.
